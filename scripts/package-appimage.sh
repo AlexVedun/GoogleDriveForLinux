@@ -111,6 +111,7 @@ find_system_library() {
     return 1
 }
 
+license_sources=()
 for bundled in "$app_dir"/usr/lib/*; do
     [[ -f "$bundled" || -L "$bundled" ]] || continue
     original="$(find_system_library "${bundled##*/}")" || {
@@ -118,13 +119,15 @@ for bundled in "$app_dir"/usr/lib/*; do
         exit 1
     }
     cp -L -- "$original" "$bundled"
+    license_sources+=("$original")
 done
 while IFS= read -r -d '' bundled; do
     relative="${bundled#"$app_dir/usr/plugins/"}"
     original="$qt_plugins_dir/$relative"
     [[ -f "$original" ]] || { echo "Missing original Qt plugin: $original" >&2; exit 1; }
     cp -L -- "$original" "$bundled"
-done < <(find "$app_dir/usr/plugins" -type f -name '*.so' -print0)
+    license_sources+=("$original")
+done < <(find "$app_dir/usr/plugins" -type f \( -name '*.so' -o -name '*.so.*' \) -print0)
 install -m 0755 bin/driveapp "$app_dir/usr/bin/driveapp"
 install -m 0755 bin/drivefs "$app_dir/usr/bin/drivefs"
 
@@ -135,7 +138,7 @@ cat > "$app_dir/usr/bin/qt.conf" <<'QT_CONF'
 Prefix=..
 Plugins=plugins
 QT_CONF
-"$root_dir/scripts/bundle-appimage-rpm-licenses.sh" "$app_dir"
+printf '%s\0' "${license_sources[@]}" | "$root_dir/scripts/bundle-appimage-licenses.sh" "$app_dir"
 
 mkdir -p "$dist_dir"
 if [[ -n "${VERSION:-}" ]]; then
