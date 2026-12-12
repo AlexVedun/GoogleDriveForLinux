@@ -30,6 +30,11 @@ install -m 0644 licenses/*.txt \
 cat > "$app_dir/AppRun" <<'APP_RUN'
 #!/usr/bin/env sh
 HERE="$(dirname "$(readlink -f "$0")")"
+export GDL_APPIMAGE_ENV=1
+export GDL_HOST_PATH="$PATH"
+export GDL_HOST_LD_LIBRARY_PATH="${LD_LIBRARY_PATH-}"
+export GDL_HOST_QT_PLUGIN_PATH="${QT_PLUGIN_PATH-}"
+export GDL_HOST_QT_QPA_PLATFORM_PLUGIN_PATH="${QT_QPA_PLATFORM_PLUGIN_PATH-}"
 export PATH="$HERE/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_PLUGIN_PATH="$HERE/usr/plugins"
@@ -63,6 +68,16 @@ if [[ -z "${EXTRA_PLATFORM_PLUGINS:-}" ]]; then
     EXTRA_PLATFORM_PLUGINS="$(IFS=';'; echo "${extra_plugins[*]-}")"
 fi
 export EXTRA_PLATFORM_PLUGINS
+
+# Qt 6.4 needs this EGL integration before it enables client-side decorations.
+# The Qt deploy plugin bundles the decoration itself but can omit its integration.
+wayland_dependencies=()
+wayland_egl="wayland-graphics-integration-client/libqt-plugin-wayland-egl.so"
+if [[ -f "$qt_plugins_dir/$wayland_egl" ]]; then
+    install -Dm0755 "$qt_plugins_dir/$wayland_egl" "$app_dir/usr/plugins/$wayland_egl"
+    wayland_dependencies+=(--deploy-deps-only "$app_dir/usr/plugins/$wayland_egl")
+fi
+
 export APPIMAGE_EXTRACT_AND_RUN=1
 export LDAI_RUNTIME_FILE="$tools_dir/appimage-runtime-x86_64"
 export NO_STRIP=1 # bundled linuxdeploy strip is too old for Fedora 44 RELR ELF sections
@@ -72,6 +87,7 @@ export NO_STRIP=1 # bundled linuxdeploy strip is too old for Fedora 44 RELR ELF 
     --executable "$app_dir/usr/bin/drivefs" \
     --desktop-file "$app_dir/google-drive-linux.desktop" \
     --icon-file "$app_dir/usr/share/icons/hicolor/scalable/apps/google-drive-linux.svg" \
+    "${wayland_dependencies[@]}" \
     --plugin qt
 
 # linuxdeploy rewrites ELF runpaths, and its patched system libraries can

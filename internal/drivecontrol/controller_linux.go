@@ -433,7 +433,7 @@ func (c *Controller) status(ctx context.Context) (Status, bool, error) {
 			authState = "signed-out"
 		}
 	}
-	if reauthorizationRequired {
+	if reauthorizationRequired && authState != "authorization-failed" {
 		authState = "reauthorization-required"
 	}
 	status.AccountState, status.AccountError = authState, authError
