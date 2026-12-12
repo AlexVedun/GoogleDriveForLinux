@@ -69,14 +69,17 @@ if [[ -z "${EXTRA_PLATFORM_PLUGINS:-}" ]]; then
 fi
 export EXTRA_PLATFORM_PLUGINS
 
-# Qt 6.4 needs this EGL integration before it enables client-side decorations.
-# The Qt deploy plugin bundles the decoration itself but can omit its integration.
+# Some linuxdeploy Qt releases omit the client decorations and shell plugins.
+# Qt 6.4 also needs the EGL integration before it enables decorations.
 wayland_dependencies=()
-wayland_egl="wayland-graphics-integration-client/libqt-plugin-wayland-egl.so"
-if [[ -f "$qt_plugins_dir/$wayland_egl" ]]; then
-    install -Dm0755 "$qt_plugins_dir/$wayland_egl" "$app_dir/usr/plugins/$wayland_egl"
-    wayland_dependencies+=(--deploy-deps-only "$app_dir/usr/plugins/$wayland_egl")
-fi
+for plugin in "$qt_plugins_dir"/wayland-decoration-client/*.so \
+    "$qt_plugins_dir"/wayland-shell-integration/*.so \
+    "$qt_plugins_dir"/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so; do
+    [[ -f "$plugin" ]] || continue
+    bundled="$app_dir/usr/plugins/${plugin#"$qt_plugins_dir/"}"
+    install -Dm0755 "$plugin" "$bundled"
+    wayland_dependencies+=(--deploy-deps-only "$bundled")
+done
 
 export APPIMAGE_EXTRACT_AND_RUN=1
 export LDAI_RUNTIME_FILE="$tools_dir/appimage-runtime-x86_64"
